@@ -14,6 +14,7 @@ export interface Tank {
   speed: number;
   width: number;
   height: number;
+  role?: 'attacker' | 'patroller'; // New role property
 }
 
 export interface Bullet {

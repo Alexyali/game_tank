@@ -367,14 +367,87 @@ export class GameEngine {
           this.enemySpawnTimer = 0;
       }
 
-      // AI Logic (Simple Random)
+      // AI Logic
       this.state.tanks.forEach(tank => {
           if (tank.isPlayer) return;
 
-          // Random movement (very simple for MVP)
-          if (Math.random() < 0.02) {
-             const dirs: Direction[] = ['up', 'down', 'left', 'right'];
-             tank.direction = dirs[Math.floor(Math.random() * dirs.length)];
+          let targetX = tank.position.x;
+          let targetY = tank.position.y;
+          let moveRandomly = false;
+
+          // Patroller Logic
+          if (tank.role === 'patroller') {
+              // Patrol around Enemy Base
+              const enemyBase = this.state.bases.find(b => !b.isPlayerBase);
+              if (enemyBase) {
+                  // Patrol area bounds (e.g., 200px around base)
+                  const patrolRadius = 200;
+                  const centerX = enemyBase.position.x + enemyBase.width / 2;
+                  const centerY = enemyBase.position.y + enemyBase.height / 2;
+
+                  // Simple patrol: pick random points within radius or just move randomly near base
+                  // Here we implement a "stay near base" behavior
+                  const dist = Math.sqrt(Math.pow(tank.position.x - centerX, 2) + Math.pow(tank.position.y - centerY, 2));
+
+                  if (dist > patrolRadius) {
+                      // Too far, move back to base
+                      targetX = centerX;
+                      targetY = centerY;
+                  } else {
+                      // Inside patrol zone, move randomly
+                      moveRandomly = true;
+                  }
+              } else {
+                  // No base to patrol, become attacker
+                  tank.role = 'attacker';
+              }
+          }
+
+          // Attacker Logic (Default)
+          if (tank.role !== 'patroller') {
+               // 1. Determine target (Player Base > Player Tank)
+               // Fix: playerBase might be undefined if base is destroyed, so handle safely
+               const playerBase = this.state.bases.find(b => b.isPlayerBase && b.health > 0);
+               const playerTank = this.state.tanks.find(t => t.isPlayer && t.health > 0);
+
+               // Prefer attacking base if alive
+               if (playerBase) {
+                   targetX = playerBase.position.x;
+                   targetY = playerBase.position.y;
+               } else if (playerTank) {
+                    targetX = playerTank.position.x;
+                    targetY = playerTank.position.y;
+               }
+          }
+
+          // 2. Direction Finding
+          if (moveRandomly) {
+               if (Math.random() < 0.05) {
+                   const dirs: Direction[] = ['up', 'down', 'left', 'right'];
+                   tank.direction = dirs[Math.floor(Math.random() * dirs.length)];
+               }
+          } else {
+              // Move towards target
+              // 20% chance to re-evaluate direction or change randomly to avoid getting stuck
+              if (Math.random() < 0.05) {
+                  const dx = targetX - tank.position.x;
+                  const dy = targetY - tank.position.y;
+
+                  // Prioritize the larger distance axis
+                  if (Math.abs(dx) > Math.abs(dy)) {
+                      // Try horizontal first
+                      tank.direction = dx > 0 ? 'right' : 'left';
+                  } else {
+                      // Try vertical first
+                      tank.direction = dy > 0 ? 'down' : 'up';
+                  }
+
+                  // Small chance to just go random to unstuck
+                  if (Math.random() < 0.2) {
+                       const dirs: Direction[] = ['up', 'down', 'left', 'right'];
+                       tank.direction = dirs[Math.floor(Math.random() * dirs.length)];
+                  }
+              }
           }
 
           const newPos = PhysicsEngine.getNextPosition(tank.position, tank.direction, tank.speed);
@@ -385,13 +458,44 @@ export class GameEngine {
             !this.checkTankCollisionWithBases({ ...tank, position: newPos })) {
             tank.position = newPos;
           } else {
-              // Change direction on collision
-               const dirs: Direction[] = ['up', 'down', 'left', 'right'];
-               tank.direction = dirs[Math.floor(Math.random() * dirs.length)];
+              // Collision handling: Try a different direction
+              // If we were moving horizontal and hit something, try vertical towards target
+              // If we were moving vertical and hit something, try horizontal towards target
+               const dx = targetX - tank.position.x;
+               const dy = targetY - tank.position.y;
+
+               if (tank.direction === 'left' || tank.direction === 'right') {
+                   // Hit something horizontally, try vertical
+                   tank.direction = dy > 0 ? 'down' : 'up';
+               } else {
+                   // Hit something vertically, try horizontal
+                   tank.direction = dx > 0 ? 'right' : 'left';
+               }
+
+               // If still stuck (random chance), just pick random
+               if (Math.random() < 0.3) {
+                   const dirs: Direction[] = ['up', 'down', 'left', 'right'];
+                   tank.direction = dirs[Math.floor(Math.random() * dirs.length)];
+               }
           }
 
-          // Random shooting
-          if (Math.random() < 0.01) {
+          // Shooting Logic
+           // Shoot if facing target roughly
+           let shouldShoot = false;
+           const tolerance = TANK_SIZE; // Shoot if within this alignment
+
+           const targetBase = this.state.bases.find(b => b.isPlayerBase && b.health > 0);
+
+           if (targetBase) {
+                // Check if facing base
+                if (tank.direction === 'up' && tank.position.y > targetBase.position.y && Math.abs(tank.position.x - targetBase.position.x) < tolerance) shouldShoot = true;
+                if (tank.direction === 'down' && tank.position.y < targetBase.position.y && Math.abs(tank.position.x - targetBase.position.x) < tolerance) shouldShoot = true;
+                if (tank.direction === 'left' && tank.position.x > targetBase.position.x && Math.abs(tank.position.y - targetBase.position.y) < tolerance) shouldShoot = true;
+                if (tank.direction === 'right' && tank.position.x < targetBase.position.x && Math.abs(tank.position.y - targetBase.position.y) < tolerance) shouldShoot = true;
+           }
+
+          // Also random shoot occasionally
+          if (shouldShoot || Math.random() < 0.02) {
               this.fireBullet(tank);
           }
       });
@@ -407,7 +511,10 @@ export class GameEngine {
 
   private spawnEnemy() {
       const spawnPoint = ENEMY_SPAWN_POINTS[Math.floor(Math.random() * ENEMY_SPAWN_POINTS.length)];
-      // Check if spawn point is clear
+
+      // Determine role: 1 in 3 chance to be a patroller
+      const role = Math.random() < 0.33 ? 'patroller' : 'attacker';
+
       const tempEnemy: Tank = {
           id: generateId(),
           position: { ...spawnPoint },
@@ -416,7 +523,8 @@ export class GameEngine {
           isPlayer: false,
           speed: ENEMY_SPEED,
           width: TANK_SIZE,
-          height: TANK_SIZE
+          height: TANK_SIZE,
+          role: role
       };
 
       if (!PhysicsEngine.checkTankCollisionWithTanks(tempEnemy, this.state.tanks)) {
