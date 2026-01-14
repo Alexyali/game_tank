@@ -6,7 +6,7 @@ import {
   PLAYER_SPEED, ENEMY_SPEED, BULLET_SPEED,
   TANK_SIZE, BULLET_SIZE, WALL_SIZE, BASE_SIZE,
   PLAYER_MAX_HEALTH, WALL_HEALTH, BASE_HEALTH,
-  PLAYER_SPAWN_POINT, SPAWN_POINTS,
+  PLAYER_SPAWN_POINT, ENEMY_SPAWN_POINTS,
   PLAYER_BASE_POS, ENEMY_BASE_POS
 } from '../utils/constants';
 import { generateId } from '../utils/helpers';
@@ -128,19 +128,105 @@ export class GameEngine {
         }
     });
 
-    // Create some sample walls in the middle
-    // Adjusted for 1000px width
-    for (let i = 0; i < 5; i++) {
-        // Left side obstacles
-        walls.push(this.createWall(250 + i * WALL_SIZE, 120));
-        walls.push(this.createWall(250 + i * WALL_SIZE, 250));
-        walls.push(this.createWall(400, 120 + i * WALL_SIZE));
+    // Procedural Generation for Map Walls
+    // Grid 6x4 to ensure uniform distribution and no overlaps
+    const cols = 6;
+    const rows = 4;
+    const cellW = GAME_WIDTH / cols;
+    const cellH = GAME_HEIGHT / rows;
+    const padding = WALL_SIZE; // Padding to keep walls separated between cells
 
-        // Right side obstacles (mirrorish)
-        walls.push(this.createWall(750 - i * WALL_SIZE, 120));
-        walls.push(this.createWall(750 - i * WALL_SIZE, 250));
-        walls.push(this.createWall(600, 120 + i * WALL_SIZE));
+    // Total walls target: 10 to 15
+    const totalWallsTarget = Math.floor(Math.random() * 6) + 10; // 10, 11, 12, 13, 14, 15
+    let currentWallsCount = 0;
+
+    // Create a list of available cells indices
+    const availableCells: {c: number, r: number}[] = [];
+    for (let c = 0; c < cols; c++) {
+        for (let r = 0; r < rows; r++) {
+             // Skip base sectors
+            if (c === 0 && r === 3) continue; // Player Base Area
+            if (c === 5 && r === 0) continue; // Enemy Base Area
+            availableCells.push({c, r});
+        }
     }
+
+    // Shuffle available cells to pick random locations
+    for (let i = availableCells.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [availableCells[i], availableCells[j]] = [availableCells[j], availableCells[i]];
+    }
+
+    // Iterate through shuffled cells and place walls until target is reached
+    for (const cell of availableCells) {
+        if (currentWallsCount >= totalWallsTarget) break;
+
+        const {c, r} = cell;
+
+        // Try to generate a valid wall in this cell
+        let placed = false;
+        let attempts = 0;
+        while (!placed && attempts < 10) {
+            attempts++;
+
+            const type = Math.floor(Math.random() * 6); // 0: Horiz, 1: Vert, 2-5: L-shapes
+            const length = Math.floor(Math.random() * 7) + 4; // 4 to 10
+
+            // Define bounds for this cell
+            const minX = c * cellW + padding;
+            const maxX = (c + 1) * cellW - padding;
+            const minY = r * cellH + padding;
+            const maxY = (r + 1) * cellH - padding;
+
+            // Random start position within cell (generous range, we verify later)
+            const startX = Math.floor(minX + Math.random() * (maxX - minX));
+            const startY = Math.floor(minY + Math.random() * (maxY - minY));
+
+            // Align to grid (optional but looks better)
+            const sx = Math.floor(startX / WALL_SIZE) * WALL_SIZE;
+            const sy = Math.floor(startY / WALL_SIZE) * WALL_SIZE;
+
+            const tempWallBlocks: {x: number, y: number}[] = [];
+
+            // Generate blocks based on type
+            if (type === 0) { // Horizontal
+                for (let k = 0; k < length; k++) tempWallBlocks.push({x: sx + k * WALL_SIZE, y: sy});
+            } else if (type === 1) { // Vertical
+                for (let k = 0; k < length; k++) tempWallBlocks.push({x: sx, y: sy + k * WALL_SIZE});
+            } else {
+                // L-Shapes
+                const len1 = Math.floor(length / 2) + 1;
+                const len2 = length - len1;
+
+                if (type === 2) { // Right then Down
+                    for (let k = 0; k < len1; k++) tempWallBlocks.push({x: sx + k * WALL_SIZE, y: sy});
+                    for (let k = 1; k <= len2; k++) tempWallBlocks.push({x: sx + (len1 - 1) * WALL_SIZE, y: sy + k * WALL_SIZE});
+                } else if (type === 3) { // Right then Up
+                    for (let k = 0; k < len1; k++) tempWallBlocks.push({x: sx + k * WALL_SIZE, y: sy});
+                    for (let k = 1; k <= len2; k++) tempWallBlocks.push({x: sx + (len1 - 1) * WALL_SIZE, y: sy - k * WALL_SIZE});
+                } else if (type === 4) { // Down then Right
+                    for (let k = 0; k < len1; k++) tempWallBlocks.push({x: sx, y: sy + k * WALL_SIZE});
+                    for (let k = 1; k <= len2; k++) tempWallBlocks.push({x: sx + k * WALL_SIZE, y: sy + (len1 - 1) * WALL_SIZE});
+                } else if (type === 5) { // Down then Left
+                    for (let k = 0; k < len1; k++) tempWallBlocks.push({x: sx, y: sy + k * WALL_SIZE});
+                    for (let k = 1; k <= len2; k++) tempWallBlocks.push({x: sx - k * WALL_SIZE, y: sy + (len1 - 1) * WALL_SIZE});
+                }
+            }
+
+            // Validation: Check if all blocks are strictly inside the cell bounds
+            const isValid = tempWallBlocks.every(b =>
+                b.x >= c * cellW + padding/2 && b.x + WALL_SIZE <= (c + 1) * cellW - padding/2 &&
+                b.y >= r * cellH + padding/2 && b.y + WALL_SIZE <= (r + 1) * cellH - padding/2
+            );
+
+            if (isValid) {
+                tempWallBlocks.forEach(b => walls.push(this.createWall(b.x, b.y)));
+                placed = true;
+                currentWallsCount++;
+            }
+        }
+    }
+
     return walls;
   }
 
@@ -320,7 +406,7 @@ export class GameEngine {
   }
 
   private spawnEnemy() {
-      const spawnPoint = SPAWN_POINTS[Math.floor(Math.random() * SPAWN_POINTS.length)];
+      const spawnPoint = ENEMY_SPAWN_POINTS[Math.floor(Math.random() * ENEMY_SPAWN_POINTS.length)];
       // Check if spawn point is clear
       const tempEnemy: Tank = {
           id: generateId(),

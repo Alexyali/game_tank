@@ -43,7 +43,8 @@ export const Game: React.FC = () => {
 
         <div className="mt-8 flex gap-6 justify-center w-[1000px]">
             <button
-              onClick={() => {
+              onClick={(e) => {
+                e.currentTarget.blur(); // Remove focus to prevent Space key from triggering click again
                 if (gameState?.isPaused) {
                     engine?.resume();
                 } else {
@@ -56,7 +57,10 @@ export const Game: React.FC = () => {
               {gameState?.isPaused ? 'RESUME GAME' : 'PAUSE GAME'}
             </button>
              <button
-              onClick={handleRestart}
+              onClick={(e) => {
+                e.currentTarget.blur(); // Remove focus to prevent Space key from triggering click again
+                handleRestart();
+              }}
               disabled={!gameState?.isGameStarted}
               className="px-8 py-3 bg-zinc-800 text-zinc-100 font-mono text-lg border-2 border-zinc-600 hover:bg-zinc-700 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex-1"
             >
