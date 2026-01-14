@@ -515,6 +515,10 @@ export class GameEngine {
       // Determine role: 1 in 3 chance to be a patroller
       const role = Math.random() < 0.33 ? 'patroller' : 'attacker';
 
+      // Check if there is already a patroller, if so, force attacker
+      const hasPatroller = this.state.tanks.some(t => t.role === 'patroller' && t.health > 0);
+      const finalRole = hasPatroller ? 'attacker' : role;
+
       const tempEnemy: Tank = {
           id: generateId(),
           position: { ...spawnPoint },
@@ -524,7 +528,7 @@ export class GameEngine {
           speed: ENEMY_SPEED,
           width: TANK_SIZE,
           height: TANK_SIZE,
-          role: role
+          role: finalRole
       };
 
       if (!PhysicsEngine.checkTankCollisionWithTanks(tempEnemy, this.state.tanks)) {
