@@ -41,8 +41,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ engine }) => {
   return (
     <canvas
       ref={canvasRef}
+      className="block" // Remove default inline display which adds bottom gap
       style={{
-        border: '4px solid #2d5016',
         backgroundColor: '#000000',
         imageRendering: 'pixelated',
       }}

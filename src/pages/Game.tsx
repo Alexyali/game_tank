@@ -25,7 +25,10 @@ export const Game: React.FC = () => {
       <div className="relative flex flex-col items-center">
         <HUD gameState={gameState} />
 
-        <div className="relative border-4 border-green-800 shadow-2xl shadow-green-900/20 w-[1000px] h-[500px]">
+        <div
+          className="relative border-4 border-green-800 shadow-2xl shadow-green-900/20 box-content"
+          style={{ width: 1000, height: 500 }}
+        >
           <GameCanvas engine={engine} />
 
           {!gameState?.isGameStarted && (
