@@ -2,6 +2,8 @@
 
 基于 React + TypeScript + HTML5 Canvas 开发的经典坦克大战游戏复刻版。
 
+🔗 **在线体验**: [https://traegametankm71t.vercel.app](https://traegametankm71t.vercel.app)
+
 ## ✨ 核心特性
 
 - **经典玩法**：操作坦克，保护基地，消灭敌军。
