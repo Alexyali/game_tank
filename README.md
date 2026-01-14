@@ -2,7 +2,9 @@
 
 基于 React + TypeScript + HTML5 Canvas 开发的经典坦克大战游戏复刻版。
 
-🔗 **在线体验**: [https://traegametankm71t.vercel.app](https://traegametankm71t.vercel.app)
+🔗 **在线体验**:
+- [GitHub Pages (推荐)](https://Alexyali.github.io/game_tank/)
+- [Vercel](https://traegametankm71t.vercel.app)
 
 ## ✨ 核心特性
 
