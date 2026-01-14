@@ -95,26 +95,44 @@ export class CanvasRenderer {
   private drawTanks(tanks: Tank[]) {
     tanks.forEach(tank => {
       if (tank.isPlayer) {
+        // Draw Player Tank Body
         this.ctx.fillStyle = '#2d5016';
         this.ctx.fillRect(tank.position.x, tank.position.y, tank.width, tank.height);
 
-        // Draw turret/cannon based on direction
+        // Tracks
         this.ctx.fillStyle = '#1a300d';
-        const cannonSize = 8;
-        let cx = tank.position.x + tank.width / 2 - cannonSize / 2;
-        let cy = tank.position.y + tank.height / 2 - cannonSize / 2;
-
-        if (tank.direction === 'up') {
-          cy -= 8;
-        } else if (tank.direction === 'down') {
-          cy += 8;
-        } else if (tank.direction === 'left') {
-          cx -= 8;
-        } else if (tank.direction === 'right') {
-          cx += 8;
+        // Left/Top Track
+        if (tank.direction === 'up' || tank.direction === 'down') {
+           this.ctx.fillRect(tank.position.x, tank.position.y, 4, tank.height);
+           this.ctx.fillRect(tank.position.x + tank.width - 4, tank.position.y, 4, tank.height);
+        } else {
+           this.ctx.fillRect(tank.position.x, tank.position.y, tank.width, 4);
+           this.ctx.fillRect(tank.position.x, tank.position.y + tank.height - 4, tank.width, 4);
         }
 
-        this.ctx.fillRect(cx, cy, cannonSize, cannonSize);
+        // Turret
+        this.ctx.fillStyle = '#1a300d';
+        const turretSize = 12;
+        this.ctx.fillRect(
+            tank.position.x + tank.width / 2 - turretSize / 2,
+            tank.position.y + tank.height / 2 - turretSize / 2,
+            turretSize,
+            turretSize
+        );
+
+        // Gun Barrel
+        this.ctx.fillStyle = '#000000';
+        const barrelLen = 16;
+        const barrelWidth = 4;
+        if (tank.direction === 'up') {
+            this.ctx.fillRect(tank.position.x + tank.width/2 - barrelWidth/2, tank.position.y - 4, barrelWidth, barrelLen);
+        } else if (tank.direction === 'down') {
+             this.ctx.fillRect(tank.position.x + tank.width/2 - barrelWidth/2, tank.position.y + tank.height/2, barrelWidth, barrelLen);
+        } else if (tank.direction === 'left') {
+             this.ctx.fillRect(tank.position.x - 4, tank.position.y + tank.height/2 - barrelWidth/2, barrelLen, barrelWidth);
+        } else if (tank.direction === 'right') {
+             this.ctx.fillRect(tank.position.x + tank.width/2, tank.position.y + tank.height/2 - barrelWidth/2, barrelLen, barrelWidth);
+        }
         return;
       }
 

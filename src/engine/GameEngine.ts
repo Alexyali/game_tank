@@ -641,6 +641,10 @@ export class GameEngine {
                        this.state.playerHealth = tank.health;
                        if (tank.health <= 0) {
                            this.state.isGameOver = true;
+                       } else {
+                           // Respawn at initial point if not dead
+                           tank.position = { ...PLAYER_SPAWN_POINT };
+                           tank.direction = 'up';
                        }
                    } else if (tank.health <= 0) {
                        this.state.score += 100;
